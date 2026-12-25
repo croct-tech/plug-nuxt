@@ -6,8 +6,10 @@ on:
 
 jobs:
   deploy:
+    permissions:
+      contents: read
+      id-token: write
     uses: croct-tech/shared-public-configs/.github/workflows/publish-public-npm-package.yml@master
-    secrets: inherit
     with:
       build-dir: .
       prepare-script: >-
