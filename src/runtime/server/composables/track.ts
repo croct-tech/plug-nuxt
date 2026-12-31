@@ -6,6 +6,7 @@ import {ConsoleLogger} from '@croct/sdk/logging/consoleLogger';
 import {useEvent, useRuntimeConfig} from '#imports';
 import {urlSanitizer} from '#croct/client-options';
 import {getApiKey} from '../utils/security';
+import {stripPreviewParam} from '../utils/url';
 
 /**
  * The properties of an event, as the tracking API expects them.
@@ -44,9 +45,12 @@ export async function track<T extends EventType>(
         );
     }
 
-    const {url = context.uri, logger, ...rest} = options;
     const config = useRuntimeConfig();
     const {baseEndpointUrl, defaultFetchTimeout: timeout, debug} = config.public.croct;
+
+    const {url: pageUrl = context.uri, logger, ...rest} = options;
+    // An explicit URL may come from the request, so it may carry the preview token too
+    const url = stripPreviewParam(pageUrl);
 
     return publish<T>(
         {

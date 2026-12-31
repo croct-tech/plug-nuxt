@@ -83,6 +83,18 @@ describe('anonymize', () => {
         expect(Token.parse(event.context.croct!.userToken).isAnonymous()).toBe(true);
     });
 
+    it('should forward the new token to requests issued while rendering', async () => {
+        const event = setEvent(createContext('user-123'));
+
+        event.node.req.headers.cookie = 'theme=dark; ct.user_token=previous; ct.client_id=abc';
+
+        await anonymize();
+
+        const token = getTokenCookie(event).toString();
+
+        expect(event.node.req.headers.cookie).toBe(`theme=dark; ct.client_id=abc; ct.user_token=${token}`);
+    });
+
     it('should set the cookie when the request has no context', async () => {
         const event = setEvent();
 

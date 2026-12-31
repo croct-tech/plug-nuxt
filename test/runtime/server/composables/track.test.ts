@@ -140,6 +140,18 @@ describe('track', () => {
         expect(getCall()[1]).not.toHaveProperty('url');
     });
 
+    it('should remove the preview token from the page URL', async () => {
+        setEvent(context);
+
+        await track(
+            'goalCompleted',
+            {goalId: 'newsletter-signup'},
+            {url: 'https://example.com/newsletter?croct-preview=secret&ref=ad'},
+        );
+
+        expect(getCall()[0].context.url).toBe('https://example.com/newsletter?ref=ad');
+    });
+
     it('should sanitize the page URL with the configured sanitizer', async () => {
         clientOptions.urlSanitizer = url => {
             const sanitized = new URL(url);

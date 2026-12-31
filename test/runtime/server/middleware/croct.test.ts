@@ -570,6 +570,28 @@ describe('middleware', () => {
             expect(event.context.croct!.clientIp).toBe('10.0.0.5');
         });
 
+        it('should resolve the client IP from the connection when no header has it', async () => {
+            const event = createMockEvent('http://localhost:3000/');
+
+            Object.defineProperty(event.node.req.socket, 'remoteAddress', {value: '198.51.100.4'});
+
+            await handleRequest(event);
+
+            expect(event.context.croct!.clientIp).toBe('198.51.100.4');
+        });
+
+        it('should prefer the forwarded client IP over the connection', async () => {
+            const event = createMockEvent('http://localhost:3000/', {
+                'x-forwarded-for': '192.168.1.1',
+            });
+
+            Object.defineProperty(event.node.req.socket, 'remoteAddress', {value: '198.51.100.4'});
+
+            await handleRequest(event);
+
+            expect(event.context.croct!.clientIp).toBe('192.168.1.1');
+        });
+
         it('should capture the user-agent', async () => {
             const event = createMockEvent('http://localhost:3000/', {
                 'user-agent': 'TestBot/1.0',
