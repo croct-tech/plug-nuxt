@@ -24,7 +24,6 @@ export default defineConfig({
             timeout: 60000,
             env: {
                 NUXT_PUBLIC_CROCT_APP_ID: DEFAULT_CREDENTIALS.appId,
-                NUXT_PUBLIC_CROCT_TEST: 'true',
                 NUXT_PUBLIC_CROCT_BASE_ENDPOINT_URL: MOCK_SERVER_URL,
                 NUXT_CROCT_API_KEY: DEFAULT_CREDENTIALS.apiKey,
                 NUXT_CROCT_DISABLE_USER_TOKEN_AUTHENTICATION: 'true',

@@ -6,17 +6,18 @@ import {
     setCookie,
     deleteCookie,
     getQuery,
+    getRequestIP,
 } from 'h3';
 import type {H3Event} from 'h3';
 import {Token} from '@croct/sdk/token';
 import {useRuntimeConfig} from '#imports';
 import {credentialsResolver, localeResolver, userIdResolver} from '#croct/resolvers';
-import {setUserTokenCookie, getProductionDefaults} from '../utils/cookie';
+import {setUserTokenCookie, getProductionDefaults, updateRequestCookies} from '../utils/cookie';
+import {PREVIEW_QUERY_PARAM, stripPreviewParam} from '../utils/url';
 import {getAuthenticationKey, isUserTokenAuthenticationEnabled, issueToken} from '../utils/security';
 import type {CroctCredentials, CroctRequestContext} from '../../../types';
 
 const CLIENT_ID_PATTERN = /^(?:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}|[a-f0-9]{32})$/;
-const PREVIEW_QUERY_PARAM = 'croct-preview';
 
 const SKIP_EXTENSIONS = /\.(?:js|css|map|ico|png|jpg|jpeg|gif|svg|woff2?|ttf|eot|webp|avif|json|xml|txt)$/;
 const SKIP_PREFIXES = ['/_nuxt/', '/__nuxt_error'];
@@ -57,7 +58,7 @@ export default defineEventHandler(async event => {
 
     const clientIp = getHeader(event, 'x-forwarded-for')?.split(',')[0].trim()
         ?? getHeader(event, 'x-real-ip')
-        ?? undefined;
+        ?? getRequestIP(event);
 
     const referrer = getHeader(event, 'referer');
 
@@ -108,21 +109,6 @@ export default defineEventHandler(async event => {
         ...(previewToken !== null && previewToken !== 'exit' ? {[cookie.previewToken.name]: previewToken} : {}),
     });
 });
-
-function updateRequestCookies(event: H3Event, values: Record<string, string>): void {
-    const names = new Set(Object.keys(values));
-    const header = event.node.req.headers.cookie ?? '';
-
-    const cookies = header.split(';')
-        .map(entry => entry.trim())
-        .filter(entry => entry !== '' && !names.has(entry.split('=')[0]));
-
-    for (const [name, value] of Object.entries(values)) {
-        cookies.push(`${name}=${value}`);
-    }
-
-    event.node.req.headers.cookie = cookies.join('; ');
-}
 
 function resolveClientId(cookieValue: string | undefined): string {
     if (cookieValue !== undefined && CLIENT_ID_PATTERN.test(cookieValue)) {
@@ -236,12 +222,4 @@ function isPreviewTokenValid(token: unknown): token is string {
     } catch {
         return false;
     }
-}
-
-function stripPreviewParam(url: URL): string {
-    const cleaned = new URL(url.toString());
-
-    cleaned.searchParams.delete(PREVIEW_QUERY_PARAM);
-
-    return cleaned.toString();
 }

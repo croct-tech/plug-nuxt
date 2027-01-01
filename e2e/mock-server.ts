@@ -55,6 +55,20 @@ const CREDENTIALS_BY_TENANT: Record<string, object> = {
 
 type Headers = Record<string, string | string[] | undefined>;
 
+// Events received by the tracking API, so the specs can assert what the server
+// tracked. The specs read them by client ID, as each test runs as a new visitor.
+type TrackedRequest = {
+    path: string,
+    apiKey: string | null,
+    clientId: string | null,
+    token: string | null,
+    clientIp: string | null,
+    context: unknown,
+    payload: unknown,
+};
+
+const trackedRequests: TrackedRequest[] = [];
+
 type Route = (body: Record<string, unknown>, url: URL, headers: Headers) => {status: number, data: unknown};
 
 function identityOf(headers: Headers): {token: string | null, clientId: string | null, preview: boolean} {
@@ -66,7 +80,23 @@ function identityOf(headers: Headers): {token: string | null, clientId: string |
 }
 
 const routes: Record<string, Route> = {
-    track: () => ({status: 200, data: {}}),
+    track: (body, url, headers) => {
+        trackedRequests.push({
+            path: url.pathname,
+            apiKey: (headers['x-api-key'] as string | undefined) ?? null,
+            clientId: (headers['x-client-id'] as string | undefined) ?? null,
+            token: (headers['x-token'] as string | undefined) ?? null,
+            clientIp: (headers['x-client-ip'] as string | undefined) ?? null,
+            context: body.context ?? null,
+            payload: body.payload ?? null,
+        });
+
+        return {status: 200, data: {}};
+    },
+    'tracked-events': (_, url) => ({
+        status: 200,
+        data: trackedRequests.filter(request => request.clientId === url.searchParams.get('clientId')),
+    }),
     cid: () => ({status: 200, data: MOCK_CLIENT_ID}),
     credentials: (_, url) => {
         const tenant = url.searchParams.get('tenant') ?? '';
