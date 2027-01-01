@@ -32,8 +32,10 @@ test.describe('server track', () => {
 
     async function getTrackedRequests(page: Page, clientId: string): Promise<TrackedRequest[]> {
         const response = await page.request.get(`${MOCK_SERVER_URL}/tracked-events?clientId=${clientId}`);
+        const requests: TrackedRequest[] = await response.json();
 
-        return response.json();
+        // The browser tracks events of its own, as test mode is off
+        return requests.filter(request => request.path === '/external/web/track');
     }
 
     test('should track the event for the client, user, and address of the request', async ({page}) => {

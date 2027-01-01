@@ -1,4 +1,12 @@
-import {describe, it, expect, afterEach, beforeAll, vi} from 'vitest';
+import {
+    describe,
+    it,
+    expect,
+    afterEach,
+    beforeAll,
+    beforeEach,
+    vi,
+} from 'vitest';
 import {mockNuxtImport} from '@nuxt/test-utils/runtime';
 import {createEvent} from 'h3';
 import {IncomingMessage, ServerResponse} from 'http';
@@ -61,7 +69,13 @@ describe('track', () => {
         originalPublicConfig = {...config.public.croct};
     });
 
+    beforeEach(() => {
+        // Vitest runs in a test environment, which enables test mode
+        vi.stubEnv('NODE_ENV', 'production');
+    });
+
     afterEach(() => {
+        vi.unstubAllEnvs();
         Object.assign(config.public.croct, originalPublicConfig);
         clientOptions.urlSanitizer = undefined;
         state.event = undefined;
@@ -283,6 +297,41 @@ describe('track', () => {
         await track('goalCompleted', {goalId: 'newsletter-signup'});
 
         expect(getCall()[1].logger).toBeInstanceOf(ConsoleLogger);
+    });
+
+    it('should not send the event in test mode', async () => {
+        config.public.croct.test = true;
+        setEvent(context);
+
+        const logger: Logger = {
+            debug: vi.fn(),
+            info: vi.fn(),
+            warn: vi.fn(),
+            error: vi.fn(),
+        };
+
+        await track('goalCompleted', {goalId: 'newsletter-signup'}, {logger: logger});
+
+        expect(publish).not.toHaveBeenCalled();
+        expect(logger.debug).toHaveBeenCalledWith('Test mode is enabled, so the event was not sent.');
+    });
+
+    it('should not send the event in a test environment', async () => {
+        vi.stubEnv('NODE_ENV', 'test');
+        setEvent(context);
+
+        await track('goalCompleted', {goalId: 'newsletter-signup'});
+
+        expect(publish).not.toHaveBeenCalled();
+    });
+
+    it('should report an error when the request context is missing in test mode', async () => {
+        config.public.croct.test = true;
+        setEvent();
+
+        await expect(track('goalCompleted', {goalId: 'newsletter-signup'})).rejects.toThrow(
+            'Croct\'s request context is missing.',
+        );
     });
 
     it('should reject when the event cannot be tracked', async () => {

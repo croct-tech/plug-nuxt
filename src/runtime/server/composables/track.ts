@@ -7,6 +7,7 @@ import {useEvent, useRuntimeConfig} from '#imports';
 import {urlSanitizer} from '#croct/client-options';
 import {getApiKey} from '../utils/security';
 import {stripPreviewParam} from '../utils/url';
+import {isTestMode} from '../utils/testMode';
 
 /**
  * The properties of an event, as the tracking API expects them.
@@ -28,6 +29,8 @@ export type TrackOptions = Omit<BaseOptions, 'apiKey' | 'appId'> & {
  * The event belongs to the same client, user, and session as the request: it carries the
  * client ID, the user token, and the IP address of the request. As a server has no tab, each
  * event gets a tab of its own.
+ *
+ * In test mode, the event is not sent.
  */
 export async function track<T extends EventType>(
     type: T,
@@ -48,7 +51,19 @@ export async function track<T extends EventType>(
     const config = useRuntimeConfig();
     const {baseEndpointUrl, defaultFetchTimeout: timeout, debug} = config.public.croct;
 
-    const {url: pageUrl = context.uri, logger, ...rest} = options;
+    const {url: pageUrl = context.uri, logger: customLogger, ...rest} = options;
+    const logger = customLogger ?? (
+        debug === true
+            ? new ConsoleLogger()
+            : FilteredLogger.include(new ConsoleLogger(), ['warn', 'error'])
+    );
+
+    if (isTestMode()) {
+        logger.debug('Test mode is enabled, so the event was not sent.');
+
+        return;
+    }
+
     // An explicit URL may come from the request, so it may carry the preview token too
     const url = stripPreviewParam(pageUrl);
 
@@ -73,11 +88,7 @@ export async function track<T extends EventType>(
                 : {}
             ),
             ...(typeof timeout === 'number' && timeout > 0 ? {timeout: timeout} : {}),
-            logger: logger ?? (
-                debug === true
-                    ? new ConsoleLogger()
-                    : FilteredLogger.include(new ConsoleLogger(), ['warn', 'error'])
-            ),
+            logger: logger,
             ...rest,
         },
     );
